@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Password Generator</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #172554, #4f46e5);
+      color:red;
+    }
+
+    .card {
+      width: min(100%, 440px);
+      padding: 30px;
+      background: green;
+      border-radius: 18px;
+      box-shadow: 0 18px 50px gold;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      text-align: center;
+    }
+
+    .subtitle {
+      margin: 0 0 24px;
+      color: #8b6466;
+      text-align: center;
+    }
+
+    .password-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    #password {
+      width: 100%;
+      min-width: 0;
+      padding: 12px;
+      border: 1px solid hsl(245, 27%, 84%);
+      border-radius: 8px;
+      font-size: 16px;
+    }
+
+    button {
+      padding: 12px 16px;
+      border: 0;
+      border-radius: 8px;
+      background: #4f46e5;
+      color: white;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #4338ca;
+    }
+
+    .length-label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      margin-bottom: 20px;
+      accent-color: #4f46e5;
+    }
+
+    .options {
+      display: grid;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .options label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    input[type="checkbox"] {
+      accent-color: #4f46e5;
+    }
+
+    #generate {
+      width: 100%;
+      font-weight: 700;
+    }
+
+    #message {
+      min-height: 20px;
+      margin: 14px 0 0;
+      color: #15803d;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Password Generator</h1>
+    <p class="subtitle">Create a strong random password</p>
+
+    <div class="password-row">
+      <input id="password" type="text" readonly placeholder="Your password appears here" />
+      <button id="copy" type="button">Copy</button>
+    </div>
+
+    <label class="length-label" for="length">
+      <span>Password length</span>
+      <span id="lengthValue">16</span>
+    </label>
+    <input id="length" type="range" min="8" max="32" value="16" />
+
+    <section class="options" aria-label="Password options">
+      <label><input id="lowercase" type="checkbox" checked /> Lowercase letters (a-z)</label>
+      <label><input id="uppercase" type="checkbox" checked /> Uppercase letters (A-Z)</label>
+      <label><input id="numbers" type="checkbox" checked /> Numbers (0-9)</label>
+      <label><input id="symbols" type="checkbox" checked /> Symbols (!@#$...)</label>
+    </section>
+
+    <button id="generate" type="button">Generate Password</button>
+    <p id="message" role="status" aria-live="polite"></p>
+  </main>
+
+  <script>
+    const passwordField = document.getElementById("password");
+    const lengthInput = document.getElementById("length");
+    const lengthValue = document.getElementById("lengthValue");
+    const message = document.getElementById("message");
+
+    lengthInput.addEventListener("input", () => {
+      lengthValue.textContent = lengthInput.value;
+    });
+
+    function randomCharacter(characters) {
+      // Use the browser's cryptographically secure random number generator.
+      const values = new Uint32Array(1);
+      crypto.getRandomValues(values);
+      return characters[values[0] % characters.length];
+    }
+
+    function generatePassword() {
+      const groups = [];
+
+      if (document.getElementById("lowercase").checked) {
+        groups.push("abcdefghijklmnopqrstuvwxyz");
+      }
+      if (document.getElementById("uppercase").checked) {
+        groups.push("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+      }
+      if (document.getElementById("numbers").checked) {
+        groups.push("0123456789");
+      }
+      if (document.getElementById("symbols").checked) {
+        groups.push("!@#$%^&*()-_=+[]{};:,.?");
+      }
+
+      if (groups.length === 0) {
+        message.textContent = "Select at least one character type.";
+        passwordField.value = "";
+        return;
+      }
+
+      const allCharacters = groups.join("");
+      const length = Number(lengthInput.value);
+      const passwordCharacters = [];
+
+      // Include at least one character from every selected type.
+      for (const group of groups) {
+        passwordCharacters.push(randomCharacter(group));
+      }
+
+      while (passwordCharacters.length < length) {
+        passwordCharacters.push(randomCharacter(allCharacters));
+      }
+
+      // Shuffle the characters so required types aren't always at the start.
+      for (let i = passwordCharacters.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [passwordCharacters[i], passwordCharacters[j]] =
+          [passwordCharacters[j], passwordCharacters[i]];
+      }
+
+      passwordField.value = passwordCharacters.join("");
+      message.textContent = "";
+    }
+
+    document.getElementById("generate").addEventListener("click", generatePassword);
+
+    document.getElementById("copy").addEventListener("click", async () => {
+      if (!passwordField.value) {
+        message.textContent = "Generate a password first.";
+        return;
+      }
+
+      try {
+        await navigator.clipboard.writeText(passwordField.value);
+        message.textContent = "Password copied!";
+      } catch {
+        passwordField.select();
+        document.execCommand("copy");
+        message.textContent = "Password copied!";
+      }
+    });
+
+    generatePassword();
+  </script>
+</body>
+</html>
